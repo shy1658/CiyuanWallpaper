@@ -81,11 +81,11 @@ App 内保留了原版账号体系的登录与云端收藏入口，但**目前�
 
 **直接下载安装包**（推荐，免构建）：
 
-[![下载 HAP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-CiyuanWallpaper--v2.11.77.hap-0A84FF?logo=github)](https://github.com/shy1658/CiyuanWallpaper/releases/download/v2.11.77/CiyuanWallpaper-v2.11.77.hap)
+[![下载 HAP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-CiyuanWallpaper--v2.11.78.hap-0A84FF?logo=github)](https://github.com/shy1658/CiyuanWallpaper/releases/latest)
 
 ```bash
-# 下载 Release 中的 CiyuanWallpaper-v2.11.77.hap 后，用 hdc 安装（设备需开启开发者模式）
-hdc app install CiyuanWallpaper-v2.11.77.hap
+# 下载 Release 中的 CiyuanWallpaper-*.hap 后，用 hdc 安装（设备需开启开发者模式）
+hdc app install CiyuanWallpaper-v2.11.78.hap
 ```
 
 > 也可访问 [Releases 最新版](https://github.com/shy1658/CiyuanWallpaper/releases/latest) 下载。
@@ -134,6 +134,7 @@ bash build.sh
 
 | 版本 | 关键变更 |
 |---|---|
+| **v2.11.78** | **详情页底部操作栏改为「点击图片切换显隐」**：①点击壁纸图片任意位置即可让底部「收藏 / 存到本地」操作栏整体向下滑出屏幕、再点一次从下往上滑回，**280ms EaseInOut** 平滑过渡；②单击手势与原有**双指缩放**通过 `GestureGroup(GestureMode.Parallel, ...)` 并行识别，互不干扰——单指点按切面板、双指捏合照常缩放；③折叠时**顶部返回/收藏栏同步淡出**，呈现纯净的全屏观感，底部仅留一枚淡出的「点击图片显示操作栏」提示（该提示本身也可点击展开）；④折叠状态下顶部栏与操作栏均 `.enabled(false)`，避免透明状态下误触收藏/保存；⑤下滑距离按 `onAreaChange` **实测面板高度**计算（非硬编码），面板高度随标签数量变化也能完全滑出屏幕 |
 | **v2.11.77** | **新增深浅色主题（浅色 / 深色 / 跟随系统）**：①新增 `resources/dark/element/color.json` 深色色板，与 `base` 目录**同名资源**一一对应（18 个语义色），系统按当前颜色模式自动解析（官方推荐的资源限定符方案，零代码切换）；②新增 `ThemeStore`（用户首选项持久化三态）+ `ApplicationContext.setColorMode()`（API 12 起可用，正好匹配本项目最低 API 12），`「我的 → 外观」`弹窗三选一，**即时生效 + 重启保留**；③`EntryAbility.onWindowStageCreate` 中先读偏好、`loadContent` 成功后再 `setColorMode`（SDK 要求窗口与页面已创建才能调用），避免启动瞬间闪一下默认浅色；④实现 `onConfigurationUpdate` 监听 + `AppStorage` 状态同步，**「跟随系统」状态下系统切深浅色可实时联动**（手动锁定时 `setColorMode` 覆盖生效，不会被系统改回）；⑤清理 **30+ 处硬编码色值**（输入框底色、骨架屏占位、错误提示、按钮文字、日志级别色、标签底色等）全部改为 `$r('app.color.*')` 引用，并新增 `error_color` / `input_background` / `skeleton_background` / `placeholder_text` / `on_primary` / `tag_background` / `overlay_scrim` 等语义色，深浅两套各自定义；⑥新增 `resources/dark/media/` 深色版 tab 图标（粉色提亮至 `#FF8FB0`、灰色压暗至 `#6E6E7C`），深色下 tab bar 观感协调；⑦**状态栏适配**（官方深浅色三项必需适配之一）：`setWindowSystemBarProperties` 同步状态栏/导航栏底色与图标明暗，深色下不再出现白底黑字的割裂感；⑧详情页全屏预览浮层保留固定配色（半透明遮罩叠在壁纸之上，不应随主题变化） |
 | **v2.11.76** | **精简「我的」页面**：移除「我的上传」与「清理缓存」两个入口，并清理其关联的 `clearCache()` 实现、`cacheCleared` 状态与 `common`/`fileIo` 依赖；账号行副标题由「登录后可查看云端收藏与我的上传」改为「登录后可查看云端收藏」 |
 | **v2.11.75** | **修复 `2300007 Failed to connect` —— 不再强行把 http 升级为 https**：官方列表约一半图址是 `http://`，其中 13th.tech 系列图床（`lux1` / `kha` / `bitiful` / `super` / `qn`）**只监听 80 端口，443 直接 No route to host**。旧逻辑把 `http://` 强改为 `https://` 先试，必然连接失败；v2.11.73 又把 `2300007` 误判为"不可救"直接终止，导致原图永远拿不到（缩略图恰在支持 https 的主机，所以只有原图失败）。现改为**尊重源站协议**（http 就先用 http），另一协议仅在"连接层错误"（2300007 / TLS 证书类）时才作为备选；DNS 失败（2300006）、超时（2300028）、HTTP 状态码错误均不再换协议重试 |

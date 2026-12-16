@@ -41,6 +41,10 @@ struct DetailPage {
   @State errorText: string = '';
   /** 双指缩放比例 */
   @State imgScale: number = 1;
+  /** 底部操作面板是否展开（false = 面板向下滑出屏幕，底部浮现「展开」按钮） */
+  @State panelExpanded: boolean = true;
+  /** 面板主体实测高度（用于计算折叠时的下滑距离） */
+  @State panelBodyHeight: number = 0;
   private store: WallpaperStore = WallpaperStore.getInstance();
   /** 缩略图加载任务（快速首屏，体积小） */
   private thumbPromise: Promise<PreviewResult> | undefined = undefined;
@@ -84,6 +88,19 @@ struct DetailPage {
     }
   }
 
+  /**
+   * 折叠/展开底部操作面板。
+   * 展开时面板贴底显示（收藏 + 存到本地）；折叠时整体向下滑出屏幕，
+   * 底部同时浮现一枚「展开」按钮，用户点击即可让面板从下往上滑回。
+   */
+  private togglePanel(): void {
+    this.panelExpanded = !this.panelExpanded;
+  }
+
+  /** 折叠时的下滑距离：面板自身高度 + 余量，确保完全滑出屏幕 */
+  private panelSlideDistance(): number {
+    return this.panelBodyHeight > 0 ? this.panelBodyHeight + 40 : 400;
+  }
   /**
    * 进入页面即开始加载，两路并行：
    * 1) 缩略图：体积小（约 100KB），先出图，保证首屏不空等；
@@ -321,7 +338,7 @@ struct DetailPage {
       .height('100%')
       .backgroundColor('#FF000000')
 
-      // 全屏大图（双指缩放）
+      // 全屏大图（单击切换底部面板显隐 + 双指缩放）
       if (this.item) {
         Stack({ alignContent: Alignment.Center }) {
           if (this.item.local) {
@@ -353,13 +370,20 @@ struct DetailPage {
         .width('100%')
         .height('100%')
         .scale({ x: this.imgScale, y: this.imgScale })
+        // 单击与双指缩放并行识别：单击切面板，双指缩放互不干扰
         .gesture(
-          PinchGesture({ fingers: 2 })
-            .onActionUpdate((event: GestureEvent) => {
-              if (event) {
-                this.imgScale = Math.max(1, Math.min(3, event.scale));
-              }
-            })
+          GestureGroup(GestureMode.Parallel,
+            TapGesture({ count: 1 })
+              .onAction((event: GestureEvent) => {
+                this.togglePanel();
+              }),
+            PinchGesture({ fingers: 2 })
+              .onActionUpdate((event: GestureEvent) => {
+                if (event) {
+                  this.imgScale = Math.max(1, Math.min(3, event.scale));
+                }
+              })
+          )
         )
       } else {
         Text($r('app.string.text_network_error'))
@@ -401,8 +425,13 @@ struct DetailPage {
       .width('92%')
       .padding({ left: 4, right: 4 })
       .position({ top: 40 })
+      // 与底部面板同步淡出：折叠时呈现纯净的全屏图片
+      .opacity(this.panelExpanded ? 1 : 0)
+      .enabled(this.panelExpanded)
+      .animation({ duration: 280, curve: Curve.EaseInOut })
 
-      // 底部操作栏
+      // 底部操作面板（可折叠）
+      // 点击图片任意位置即可让面板整体向下滑出屏幕 / 从下往上滑回。
       Column() {
         if (this.item && this.item.tags.length > 0) {
           Row() {
@@ -454,10 +483,47 @@ struct DetailPage {
         })
       }
       .width('92%')
-      .padding({ left: 12, right: 12, top: 14, bottom: 26 })
+      .padding({ left: 12, right: 12, top: 2, bottom: 24 })
       .backgroundColor('#E6000000')
       .borderRadius({ topLeft: 20, topRight: 20 })
       .alignItems(HorizontalAlign.Start)
+      // 折叠：整体向下滑出屏幕
+      .translate({ y: this.panelExpanded ? 0 : this.panelSlideDistance() })
+      .opacity(this.panelExpanded ? 1 : 0)
+      .enabled(this.panelExpanded)
+      .animation({ duration: 280, curve: Curve.EaseInOut })
+      .onAreaChange((oldArea: Area, newArea: Area) => {
+        // Area.height 为 Length（number | string | Resource），统一转成数值
+        const raw = newArea.height;
+        let h: number = 0;
+        if (typeof raw === 'number') {
+          h = raw;
+        } else if (typeof raw === 'string') {
+          h = parseFloat(raw);
+        }
+        if (!isNaN(h) && h > 0) {
+          this.panelBodyHeight = h;
+        }
+      })
+
+      // 折叠后的底部提示：告知「点击图片可重新呼出面板」，本身也可点击展开
+      Row() {
+        Text('点击图片显示操作栏')
+          .fontSize(12)
+          .fontColor('#99FFFFFF')
+          .padding({ left: 14, right: 14, top: 5, bottom: 5 })
+          .backgroundColor('#4D000000')
+          .borderRadius(14)
+      }
+      .width('92%')
+      .justifyContent(FlexAlign.Center)
+      .margin({ bottom: 26 })
+      .opacity(this.panelExpanded ? 0 : 1)
+      .enabled(!this.panelExpanded)
+      .animation({ duration: 280, curve: Curve.EaseInOut })
+      .onClick(() => {
+        this.togglePanel();
+      })
     }
     .width('100%')
     .height('100%')
