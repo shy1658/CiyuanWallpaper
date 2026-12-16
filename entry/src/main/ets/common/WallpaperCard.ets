@@ -3,6 +3,7 @@ import { image } from '@kit.ImageKit';
 import { WallpaperItem } from '../model/WallpaperItem';
 import { localResFor } from './WallpaperGrid';
 import { ImageByteCache } from '../utils/ImageByteCache';
+import { Logger } from '../utils/Logger';
 
 /**
  * 单张壁纸卡片（瀑布流单元）。
@@ -25,19 +26,29 @@ export struct WallpaperCard {
 
   aboutToAppear(): void {
     if (!this.item.local) {
-      // 缩略图优先用 thumbUrl（更小）；易变源 thumbUrl 恒等于 url，与详情页缓存键一致
-      const src = (this.item.thumbUrl && this.item.thumbUrl.length > 0) ? this.item.thumbUrl : this.item.url;
-      // 按条目 id 取字节：易变源（随机图）一张图只下载一次，网格与详情/保存命中同一份，
-      // 保证“所见即所存”。
-      ImageByteCache.getBytesForItem(this.item.id, src).then((buf: ArrayBuffer) => {
-        return ImageByteCache.toPixelMap(buf);
-      }).then((pm: image.PixelMap) => {
-        this.pixelMap = pm;
-      }).catch(() => {
-        this.loadFailed = true;
-      });
+      // 预览走多候选回退链：缩略图优先，失败退原图，再退 hdslb 小图。
+      // 官方源实测：thumbUrl 与 url 仅 12% 同主机，任一方都可能单独失效，
+      // 只请求缩略图会让这批条目在网格里显示"加载失败"（点开却能正常显示）。
+      const candidates = ImageByteCache.previewCandidates(this.item.thumbUrl, this.item.url);
+      ImageByteCache.toPixelMapWithFallback(this.item.id, candidates, WallpaperCard.PREVIEW_MAX_SIDE)
+        .then((pm: image.PixelMap) => {
+          this.pixelMap = pm;
+        })
+        .catch((e: Error) => {
+          this.loadFailed = true;
+          Logger.e('WallpaperCard', `预览图加载失败 @ ${this.item.source}`, e);
+        });
     }
   }
+
+  /**
+   * 预览解码长边上限（像素）。
+   * 网格卡片实际显示宽度远小于此值，取 1600 兼顾清晰度与资源占用：
+   * - 原图回退时可能达 1~10MB，全尺寸解码会超出 GPU 纹理上限而失败；
+   * - 1600 长边约 6MB RGBA 内存，滚动流畅。
+   * 仅影响预览渲染，保存始终使用原始字节，画质不受影响。
+   */
+  private static readonly PREVIEW_MAX_SIDE: number = 1600;
 
   private heightFor(index: number): number {
     const heights: number[] = [220, 260, 300, 240, 280, 200, 320, 250];

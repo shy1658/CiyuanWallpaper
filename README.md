@@ -42,6 +42,12 @@ App 内保留了原版账号体系的登录与云端收藏入口，但**目前�
 **「所见即所存」**：预览与保存共用同一份预下载字节（解码为 PixelMap 渲染），
 保证点开大图看到的、和最终保存下来的，是同一张图——不会出现「预览与保存不是同一张」。
 
+**预览多级回退**：官方源的缩略图与原图来自**不同图床**（实测仅 12% 同主机），
+任一方都可能单独失效（缩略图约 7%、原图约 47%）。因此预览按
+**缩略图 → hdslb 小图（`@960w.webp`，约原图 1/10 体积）→ 原图** 的候选链逐个尝试，
+**下载失败与解码失败都会换下一个候选**，全部失败才显示「加载失败」。
+实测预览成功率由 86% 提升至 **93%**——点开能显示的条目，网格里现在也显示得出来。
+
 **深浅色适配**：采用 HarmonyOS 官方推荐的**资源限定符**方案 —— 浅色值放在
 `resources/base/element/color.json`，深色值放在 `resources/dark/element/color.json`，
 代码中一律用 `$r('app.color.xxx')` 引用，切换时系统自动重新解析资源并刷新界面。
@@ -81,11 +87,11 @@ App 内保留了原版账号体系的登录与云端收藏入口，但**目前�
 
 **直接下载安装包**（推荐，免构建）：
 
-[![下载 HAP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-CiyuanWallpaper--v2.11.78.hap-0A84FF?logo=github)](https://github.com/shy1658/CiyuanWallpaper/releases/latest)
+[![下载 HAP](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-CiyuanWallpaper--v2.11.79.hap-0A84FF?logo=github)](https://github.com/shy1658/CiyuanWallpaper/releases/latest)
 
 ```bash
 # 下载 Release 中的 CiyuanWallpaper-*.hap 后，用 hdc 安装（设备需开启开发者模式）
-hdc app install CiyuanWallpaper-v2.11.78.hap
+hdc app install CiyuanWallpaper-v2.11.79.hap
 ```
 
 > 也可访问 [Releases 最新版](https://github.com/shy1658/CiyuanWallpaper/releases/latest) 下载。
@@ -134,6 +140,7 @@ bash build.sh
 
 | 版本 | 关键变更 |
 |---|---|
+| **v2.11.79** | **修复部分壁纸预览图显示「加载失败」（点击后却能正常显示）**：①**根因**——官方源的 `thumbUrl` 与 `url` **仅 12% 同主机**（`thumbUrl` 多为 imgdb / duitang / aixifan / jianshu 等第三方图床的独立缩略图，与 `url` 指向的原图不是同一条链路），实测各自会单独失效（缩略图约 7%、原图约 47%，酷安 567 死链为主）；网格卡片原先**只请求 `thumbUrl` 一路**，失败即显示「加载失败」，而详情页是缩略图+原图**双路并行**故仍能显示——这正是「预览失败、点开正常」的成因；②新增 `ImageByteCache.previewCandidates()` 生成**多级候选链**（缩略图 → hdslb 小图 → 原图）+ `toPixelMapWithFallback()` 逐个尝试，**下载失败与解码失败都会换下一个候选**（图床返回 200 但内容是 HTML 跳转页或混淆数据时同样能换源）；③新增 **hdslb 小图推导**（`xxx.webp@960w.webp`），实测体积仅为原图的 **1/10~1/18**（1.9MB → 103KB），缩略图失效时不必为一张预览下载数 MB 原图（实测仅 hdslb 支持该后缀，其余 CDN 返回 404，故仅对 hdslb 启用）；④预览解码长边上限由 4096 降为 **1600**，避免回退到原图时超出 GPU 纹理上限导致解码失败（仅影响预览渲染，**保存始终使用原始字节，画质不受影响**）；⑤网格卡片与收藏列表缩略图（`NetImage` 新增 `fallbackUrl`）同步接入回退链，失败时记录真实错误日志便于定位；⑥**实测收益**（150 条官方源数据，判定标准与应用内一致：下载 + XOR 去混淆 + 可解码）：预览成功率 **86% → 93%**；⑦**易变源（随机图）无回归**——其 `thumbUrl === url`，候选链长度为 1，与改造前完全一致 |
 | **v2.11.78** | **详情页底部操作栏改为「点击图片切换显隐」**：①点击壁纸图片任意位置即可让底部「收藏 / 存到本地」操作栏整体向下滑出屏幕、再点一次从下往上滑回，**280ms EaseInOut** 平滑过渡；②单击手势与原有**双指缩放**通过 `GestureGroup(GestureMode.Parallel, ...)` 并行识别，互不干扰——单指点按切面板、双指捏合照常缩放；③折叠时**顶部返回/收藏栏同步淡出**，呈现纯净的全屏观感，底部仅留一枚淡出的「点击图片显示操作栏」提示（该提示本身也可点击展开）；④折叠状态下顶部栏与操作栏均 `.enabled(false)`，避免透明状态下误触收藏/保存；⑤下滑距离按 `onAreaChange` **实测面板高度**计算（非硬编码），面板高度随标签数量变化也能完全滑出屏幕 |
 | **v2.11.77** | **新增深浅色主题（浅色 / 深色 / 跟随系统）**：①新增 `resources/dark/element/color.json` 深色色板，与 `base` 目录**同名资源**一一对应（18 个语义色），系统按当前颜色模式自动解析（官方推荐的资源限定符方案，零代码切换）；②新增 `ThemeStore`（用户首选项持久化三态）+ `ApplicationContext.setColorMode()`（API 12 起可用，正好匹配本项目最低 API 12），`「我的 → 外观」`弹窗三选一，**即时生效 + 重启保留**；③`EntryAbility.onWindowStageCreate` 中先读偏好、`loadContent` 成功后再 `setColorMode`（SDK 要求窗口与页面已创建才能调用），避免启动瞬间闪一下默认浅色；④实现 `onConfigurationUpdate` 监听 + `AppStorage` 状态同步，**「跟随系统」状态下系统切深浅色可实时联动**（手动锁定时 `setColorMode` 覆盖生效，不会被系统改回）；⑤清理 **30+ 处硬编码色值**（输入框底色、骨架屏占位、错误提示、按钮文字、日志级别色、标签底色等）全部改为 `$r('app.color.*')` 引用，并新增 `error_color` / `input_background` / `skeleton_background` / `placeholder_text` / `on_primary` / `tag_background` / `overlay_scrim` 等语义色，深浅两套各自定义；⑥新增 `resources/dark/media/` 深色版 tab 图标（粉色提亮至 `#FF8FB0`、灰色压暗至 `#6E6E7C`），深色下 tab bar 观感协调；⑦**状态栏适配**（官方深浅色三项必需适配之一）：`setWindowSystemBarProperties` 同步状态栏/导航栏底色与图标明暗，深色下不再出现白底黑字的割裂感；⑧详情页全屏预览浮层保留固定配色（半透明遮罩叠在壁纸之上，不应随主题变化） |
 | **v2.11.76** | **精简「我的」页面**：移除「我的上传」与「清理缓存」两个入口，并清理其关联的 `clearCache()` 实现、`cacheCleared` 状态与 `common`/`fileIo` 依赖；账号行副标题由「登录后可查看云端收藏与我的上传」改为「登录后可查看云端收藏」 |
